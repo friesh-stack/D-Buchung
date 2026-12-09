@@ -1979,8 +1979,20 @@ function renderCal(uid){
   document.getElementById("st_"+uid).innerHTML='<strong>'+freeDays+'</strong> Tage frei';
 }
 
+// Belegung (ohne Gästedaten) für die Websites veröffentlichen – über das Mailer-Skript
+var BELEG_URL="https://script.google.com/macros/s/AKfycbw9DkdhW-MLhNXYj5vmIRyd-6ZMfqRMiCi79sL7caJfFrpFa6b3TA5HipAvfRDCBMmk/exec";
+var BELEG_TOKEN="bel-pYyB6scXUcb1";var _belegT=null;
+function belegVeroeffentlichen(sofort){clearTimeout(_belegT);_belegT=setTimeout(function(){
+  try{var heute=new Date();heute.setDate(heute.getDate()-2);var h=heute.toISOString().slice(0,10),belegt={},preise={};
+    UNITS.forEach(function(u){var L=[];((DATA[u.id]||{}).bookings||[]).forEach(function(b){
+        if(!b||!b.von||!b.bis||b.storno||b.angebotAbgesagt||b.bis<h)return;L.push({von:b.von,bis:b.bis,typ:b.anf?"o":"b"})});
+      L.sort(function(x,y){return x.von<y.von?-1:1});belegt[u.id]=L;preise[u.id]={off:u.off,neb:u.neb,hau:u.hau}});
+    fetch(BELEG_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({art:"belegung",token:BELEG_TOKEN,belegt:belegt,preise:preise})})
+      .then(function(r){return r.json()}).then(function(j){var el=document.getElementById("st");if(j&&j.ok){try{localStorage.setItem("dv_beleg_stand",new Date().toISOString())}catch(e){}}})
+      .catch(function(){});
+  }catch(e){}},sofort?0:2500)}
 // Save/Load
-function saveAll(silent){try{var d={};UNITS.forEach(function(u){d[u.id]=DATA[u.id];});localStorage.setItem(SKEY,JSON.stringify(d));if(!silent)showSt("Gespeichert");}catch(e){alert(e.message);}}
+function saveAll(silent){try{var d={};UNITS.forEach(function(u){d[u.id]=DATA[u.id];});localStorage.setItem(SKEY,JSON.stringify(d));belegVeroeffentlichen();if(!silent)showSt("Gespeichert");}catch(e){alert(e.message);}}
 function loadAll(){try{var r=localStorage.getItem(SKEY);if(!r)return false;var d=JSON.parse(r);UNITS.forEach(function(u){if(d[u.id]){DATA[u.id]=d[u.id];if(!DATA[u.id].nextId)DATA[u.id].nextId=1;if(!DATA[u.id].manualPrices)DATA[u.id].manualPrices={};DATA[u.id].bookings.forEach(function(b){if(b._id>=DATA[u.id].nextId)DATA[u.id].nextId=b._id+1;if(!b.buchDatum)b.buchDatum="";if(!b.anzahlung)b.anzahlung={amount:0,date:"",paid:false};if(!b.restzahlung)b.restzahlung={amount:0,date:"",paid:false};if(b.kurErw==null)b.kurErw=b.pers||0;if(b.kurKind==null)b.kurKind=0;if(b.kurBeh==null)b.kurBeh=0;if(b.kurFee==null)b.kurFee=0;if(b.extraFee==null)b.extraFee=0;if(b.waesche==null)b.waesche=false;if(b.waeschePakete==null)b.waeschePakete=b.waesche?(b.pers||0):0;});}});return true;}catch(e){return false;}}
 function exportAll(){var d={name:"Duenenvilla Komplett",units:{}};UNITS.forEach(function(u){d.units[u.id]=DATA[u.id];});d.inbox=INBOX;d.kosten=KOSTEN;d.archiv=ARCHIV;d.stornos=STORNO;d.zahlungslog=ZLOG;d.exported=new Date().toISOString();var blob=new Blob([JSON.stringify(d,null,2)],{type:"application/json"});var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="duenenvilla_komplett.json";a.click();showSt("Exportiert");}
 function importAll(inp){var f=inp.files[0];if(!f)return;var rd=new FileReader();rd.onload=function(e){try{var d=JSON.parse(e.target.result);if(d.units){UNITS.forEach(function(u){if(d.units[u.id]){DATA[u.id]=d.units[u.id];if(!DATA[u.id].manualPrices)DATA[u.id].manualPrices={};DATA[u.id].bookings.forEach(function(b){if(b._id>=DATA[u.id].nextId)DATA[u.id].nextId=b._id+1;if(!b.buchDatum)b.buchDatum="";if(!b.anzahlung)b.anzahlung={amount:0,date:"",paid:false};if(!b.restzahlung)b.restzahlung={amount:0,date:"",paid:false};if(b.kurErw==null)b.kurErw=b.pers||0;if(b.kurKind==null)b.kurKind=0;if(b.kurBeh==null)b.kurBeh=0;if(b.kurFee==null)b.kurFee=0;if(b.extraFee==null)b.extraFee=0;if(b.waesche==null)b.waesche=false;if(b.waeschePakete==null)b.waeschePakete=b.waesche?(b.pers||0):0;});}});if(d.inbox){INBOX=d.inbox;saveInbox();}if(d.kosten){KOSTEN=d.kosten;saveKosten();}if(d.archiv){ARCHIV=d.archiv;saveArchiv();}if(d.stornos){STORNO=d.stornos;saveStorno();}if(d.zahlungslog){ZLOG=d.zahlungslog;saveZlog();}saveAll(true);renderAll();showSt("Importiert");}}catch(err){alert(err.message);}};rd.readAsText(f);inp.value="";}
@@ -3267,6 +3279,7 @@ var didLoad=loadAll();
 if(!didLoad){var preloaded=preload();}
 renderAll();
 setTimeout(function(){ibPruefeVersion();},800);
+setTimeout(function(){belegVeroeffentlichen(true);},1500);
 setTimeout(function(){autoRechnungen();autoErinnerungen();},2500);
 if(didLoad)showSt("Daten geladen");
 else if(preloaded)showSt("Buchungen aus Excel importiert");
