@@ -874,6 +874,10 @@ var KURTAXE={active:true,hs:{erw:3.37,kind:1.69,beh:1.69},ns:{erw:2.54,kind:1.27
 function loadKur(){try{var r=localStorage.getItem(KKEY);if(r){var d=JSON.parse(r);if(d&&d.hs&&d.ns)KURTAXE=d;}}catch(e){}}
 function saveKur(){try{localStorage.setItem(KKEY,JSON.stringify(KURTAXE));}catch(e){}}
 loadKur();
+// Gemeinsame Kurabgabe Baabe/Goehren/Moenchgut/Sellin/Lancken-Granitz ab 01.01.2027 (gilt 2027 und 2028).
+// Ab 7 Jahren voller Satz, Schwerbeh. (GdB ab 80) ab 14 J. und Begleitpersonen 1,74/1,30, keine Hundeabgabe mehr.
+var KURTAXE_2027={ab:"2027-01-01",hs:{erw:3.47,kind:3.47,beh:1.74},ns:{erw:2.60,kind:2.60,beh:1.30},hund:0};
+function kurSaetze(d){return dk(d)>=KURTAXE_2027.ab?KURTAXE_2027:KURTAXE;}
 function getKurSeason(d){var m=d.getMonth()+1,dy=d.getDate();if(m>=5&&m<=10)return"hs";if(m===12&&dy>=20)return"hs";if(m===1&&dy<=6)return"hs";return"ns";}
 // b: {von,bis,hunde,pers,kurErw,kurKind,kurBeh}. kurErw default = pers falls nicht gesetzt.
 function calcKurtaxe(b){
@@ -883,8 +887,8 @@ function calcKurtaxe(b){
   var kind=b.kurKind||0,beh=b.kurBeh||0,hunde=b.hunde||0;
   var d=new Date(dV),total=0,hsN=0,nsN=0,days=0;
   while(d<=dB){ // Kurtaxe wird in TAGEN berechnet: An- und Abreisetag zaehlen jeweils mit
-    var s=getKurSeason(d),r=KURTAXE[s];
-    total+=erw*r.erw+kind*r.kind+beh*r.beh+hunde*KURTAXE.hund;
+    var s=getKurSeason(d),K=kurSaetze(d),r=K[s];
+    total+=erw*r.erw+kind*r.kind+beh*r.beh+hunde*K.hund;
     if(s==="hs")hsN++;else nsN++;
     days++;
     d.setDate(d.getDate()+1);
@@ -904,7 +908,8 @@ function buildKurBox(){
   h+='<div class="fi"><label>HS Schwerbeh.</label><input type="number" step="0.01" id="ku_hs_beh" value="'+k.hs.beh+'" onchange="chgKur()"></div>';
   h+='<div class="fi"><label>NS Schwerbeh.</label><input type="number" step="0.01" id="ku_ns_beh" value="'+k.ns.beh+'" onchange="chgKur()"></div>';
   h+='<div class="fi"><label>Hund EUR/N</label><input type="number" step="0.01" id="ku_hund" value="'+k.hund+'" onchange="chgKur()"></div>';
-  h+='</div><div class="note">Aenderung gilt nur fuer NEUE Buchungen. Bereits gespeicherte Kurabgaben werden NICHT automatisch ueberschrieben.</div>';
+  h+='</div><div class="note" style="color:#1e8449"><b>Ab 01.01.2027 automatisch:</b> gemeinsame Kurabgabe Baabe, Goehren, Moenchgut, Sellin, Lancken-Granitz. Ab 7 Jahren 3,47 EUR (HS) / 2,60 EUR (NS), Schwerbeh. ab 14 J. (GdB ab 80) und Begleitpersonen 1,74 / 1,30 EUR, Kinder bis 6 frei, keine Hundeabgabe mehr. Die Felder oben gelten nur noch fuer Tage bis 31.12.2026.</div>';
+  h+='<div class="note">Aenderung gilt nur fuer NEUE Buchungen. Bereits gespeicherte Kurabgaben werden NICHT automatisch ueberschrieben.</div>';
   h+='</div></div>';
   return h;
 }
@@ -2213,6 +2218,24 @@ function anreiseZusatz(uid,fett){
   return t;
 }
 
+/* Hinweise der Gemeinde Ostseebad Moenchgut (Mitteilung Silvester/Steilkueste) */
+function ueberSilvester(b){
+  if(!b||!b.von||!b.bis)return false;
+  for(var y=+b.von.substring(0,4);y<=+b.bis.substring(0,4);y++){var d=y+"-12-31";if(b.von<=d&&b.bis>d)return true;}
+  return false;
+}
+function anreiseHinweise(b,fett){
+  var t="";
+  function ue(x){return fett?"*"+x+"*":x;}
+  if(ueberSilvester(b)){
+    t+="\n"+ue("Silvester auf Moenchgut")+"\n";
+    t+="Das Abbrennen von Feuerwerk in der Naehe von Reet- und Fachwerkhaeusern ist gesetzlich verboten (Par. 23 der 1. Verordnung zum Sprengstoffgesetz). In Gross Zicker, Gager, Middelhagen/Kleinhagen, Alt Reddevitz, Lobbe, Mariendorf und Klein Zicker bittet die Gemeinde wegen der vielen Reetdaecher, ganz auf Feuerwerk zu verzichten. Vielen Dank fuer Ihre Ruecksicht!\n";
+  }
+  t+="\n"+ue("Sicherheit an der Steilkueste")+"\n";
+  t+="Bitte halten Sie Abstand zu den Abbruchkanten der Steilkueste und klettern Sie dort nicht - die Kanten koennen jederzeit abbrechen.\n";
+  return t;
+}
+
 function sendAnreise(uid,id){
   var b=DATA[uid].bookings.find(function(x){return x._id===id;});if(!b)return;
   var u=UNITS.find(function(x){return x.id===uid;});
@@ -2233,7 +2256,7 @@ function sendAnreise(uid,id){
   txt+="Anreise: "+fmt(b.von)+" ab 16:00 Uhr\n";
   txt+="Abreise: "+fmt(b.bis)+" bis 10:00 Uhr\n\n";
   txt+="Die Codenummer des Schluesseltresors lautet: ";
-  h+='<pre id="anreiseTxt" style="white-space:pre-wrap">'+txt+'<span id="codeSpan">'+TRESOR_CODE+'</span>'+wNote+'<span id="anrZusatz">'+anreiseZusatz(uid,false)+'</span>'+"\nEine angenehme Anreise wuenschen wir Ihnen!\n\nHerzliche Gruesse\nFamilie Fries\nwww.duenenvilla.de</pre>";
+  h+='<pre id="anreiseTxt" style="white-space:pre-wrap">'+txt+'<span id="codeSpan">'+TRESOR_CODE+'</span>'+wNote+'<span id="anrZusatz">'+anreiseZusatz(uid,false)+'</span>'+anreiseHinweise(b,false)+"\nEine angenehme Anreise wuenschen wir Ihnen!\n\nHerzliche Gruesse\nFamilie Fries\nwww.duenenvilla.de</pre>";
   h+='<div class="mbtns">';
   h+='<button class="mb mb-wa" onclick="doSendAnreise(\''+uid+'\','+id+')">Per WhatsApp</button>';
   h+='<button class="mb mb-c" onclick="closeM()">Schliessen</button>';
@@ -2267,6 +2290,7 @@ function doSendAnreise(uid,id){
   wt+="Die Codenummer des Schluesseltresors lautet: *"+code+"*\n";
   wt+=wNote;
   wt+=anreiseZusatz(uid,true);
+  wt+=anreiseHinweise(b,true);
   wt+="\nEine angenehme Anreise wuenschen wir Ihnen!\n\nHerzliche Gruesse\nFamilie Fries\nwww.duenenvilla.de";
   var phone=b.phone||"";
   if(phone&&!phone.startsWith("+")&&!phone.startsWith("00")){phone="49"+phone.replace(/^0/,"");}
