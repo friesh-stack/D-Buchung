@@ -495,7 +495,12 @@ function ibGleich(a,b){
   return !!(na&&nb&&na===nb);
 }
 /* passenden vorhandenen Eintrag finden (Eingang oder Buchung) */
+/* Fingerabdruck des Anfragetextes: gleiche Anfrage über mehrere Wege (Portal-Benachrichtigung, Mailer, doppeltes Absenden) */
+function ibFp(t){t=String(t||"");var i=t.search(/guten tag|hallo|sehr geehrte/i);if(i>0)t=t.slice(i);t=t.toLowerCase().replace(/[^a-z0-9äöüß]+/g,"");return t.length>=80?t.slice(0,400):"";}
 function ibFinde(it){
+  var fp=ibFp(it.text);
+  if(fp){for(var f=0;f<INBOX.length;f++){if(ibFp(INBOX[f].text)===fp)return {typ:"inbox",o:INBOX[f]};}
+    for(var fu=0;fu<UNITS.length;fu++){var fb=DATA[UNITS[fu].id].bookings;for(var fj=0;fj<fb.length;fj++){if(fb[fj].mailText&&ibFp(fb[fj].mailText)===fp)return {typ:"buchung",o:fb[fj]};}}}
   var k={id:it.id,row:it.row,email:it.email,von:it.von,bis:it.bis,gast:it.gast};
   for(var i=0;i<INBOX.length;i++){if(ibGleich(INBOX[i],k))return {typ:"inbox",o:INBOX[i]};}
   for(var u=0;u<UNITS.length;u++){
