@@ -294,7 +294,10 @@ function openFotoImport(){
   h+='<h3>Foto / Screenshot importieren</h3>';
   h+='<div class="note">Foto einer Anfrage (WhatsApp, E-Mail, Brief) aufnehmen oder Screenshot waehlen. Die KI liest Name, Adresse, Zeitraum, Personen und Hunde aus.</div>';
   h+='<div class="fg" style="margin-top:10px">';
-  h+='<div class="fi" style="flex:1 1 100%"><label>Bild</label><input type="file" id="foto_file" accept="image/*" capture="environment"></div>';
+  h+='<div class="fi" style="flex:1 1 100%"><label>Bild</label><div style="display:flex;gap:8px;flex-wrap:wrap">';
+  h+='<label class="btn" style="background:#6f42c1;color:#fff;cursor:pointer">&#128444; Screenshot / Bild waehlen<input type="file" accept="image/*" style="display:none" onchange="fotoGewaehlt(this)"></label>';
+  h+='<label class="btn" style="background:#fff;color:#6f42c1;border:1px solid #6f42c1;cursor:pointer">&#128247; Foto aufnehmen<input type="file" accept="image/*" capture="environment" style="display:none" onchange="fotoGewaehlt(this)"></label>';
+  h+='</div><div id="foto_name" class="note" style="margin-top:4px"></div></div>';
   h+='<div class="fi"><label>Wohnung (Vorschlag)</label><select id="foto_unit">';
   UNITS.forEach(function(u){h+='<option value="'+u.id+'">'+u.name+'</option>';});
   h+='</select></div>';
@@ -325,8 +328,14 @@ function fotoZuBase64(file,cb){
   rd.readAsDataURL(file);
 }
 
+var FOTO_FILE=null;
+function fotoGewaehlt(inp){
+  FOTO_FILE=inp.files&&inp.files[0]||null;
+  var n=document.getElementById("foto_name");if(n)n.textContent=FOTO_FILE?"Ausgewaehlt: "+(FOTO_FILE.name||"Bild"):"";
+  if(FOTO_FILE)fotoErkennen();
+}
 function fotoErkennen(){
-  var f=document.getElementById("foto_file").files[0];
+  var f=FOTO_FILE;
   if(!f){alert("Bitte ein Bild auswaehlen.");return;}
   var st=document.getElementById("foto_st"),btn=document.getElementById("foto_btn");
   st.textContent="Bild wird vorbereitet ...";btn.disabled=true;
