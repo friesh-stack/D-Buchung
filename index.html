@@ -388,17 +388,27 @@ function showFotoReview(){
   h+='<div class="fi"><label>Status</label><select id="fr_status"><option value="anfrage" selected>Anfrage</option><option value="belegt">Belegt</option></select></div>';
   h+=fotoField("fr_hinweis","Hinweis",(d.hinweis||"")+(d.objekt?" | Objekt lt. Anfrage: "+d.objekt:""),"text",' style="flex:1 1 100%"');
   h+='</div>';
-  h+='<div class="mbtns" style="margin-top:12px"><button class="mb mb-ok" onclick="fotoUebernehmen()">In Formular uebernehmen</button> <button class="mb mb-c" onclick="openFotoImport()">Anderes Bild</button> <button class="mb mb-c" onclick="closeM()">Abbrechen</button></div>';
+  h+='<div class="mbtns" style="margin-top:12px"><button class="mb mb-ok" onclick="fotoBuchungAnlegen()">Buchung anlegen</button> <button class="mb mb-c" onclick="fotoUebernehmen()">Erst ins Formular</button> <button class="mb mb-c" onclick="openFotoImport()">Anderes Bild</button> <button class="mb mb-c" onclick="closeM()">Abbrechen</button></div>';
   h+='</div></div>';
   document.getElementById("modal").innerHTML=h;
 }
 
-function fotoUebernehmen(){
+function fotoBuchungAnlegen(){
+  var uid=document.getElementById("fr_unit").value;
+  if(!document.getElementById("fr_gast").value.trim()||!document.getElementById("fr_von").value||!document.getElementById("fr_bis").value){alert("Bitte Name, Anreise und Abreise ausfuellen.");return;}
+  if(fotoUebernehmen(true)===false)return;
+  var gast=document.getElementById("bg_"+uid).value.trim(),von=document.getElementById("ba_"+uid).value;
+  addB(uid);
+  var b=DATA[uid].bookings.filter(function(x){return x.gast===gast&&x.von===von;}).pop();
+  if(b){showSt("Buchung angelegt: "+b.gast);setTimeout(function(){showDetail(uid,b._id);},300);}
+}
+function fotoUebernehmen(still){
   var uid=document.getElementById("fr_unit").value;
   function g(id){var e=document.getElementById(id);return e?e.value:"";}
   function set(id,v){var e=document.getElementById(id);if(e&&v!=null&&v!=="")e.value=v;}
   var von=g("fr_von"),bis=g("fr_bis");
-  if(von&&bis&&bis<=von){alert("Abreise muss nach der Anreise liegen.");return;}
+  if(von&&bis&&bis<=von){alert("Abreise muss nach der Anreise liegen.");return false;}
+  switchTab(uid);
   set("bg_"+uid,g("fr_gast"));
   set("be_"+uid,g("fr_email"));
   set("bt_"+uid,g("fr_tel"));
@@ -415,6 +425,7 @@ function fotoUebernehmen(){
   set("bs_"+uid,g("fr_status"));
   var hw=g("fr_hinweis");if(hw){var hn=document.getElementById("bn_"+uid);if(hn)hn.value=hw;}
   closeM();
+  if(still)return true;
   var card=document.getElementById("bg_"+uid);
   if(card){card.scrollIntoView({behavior:"smooth",block:"center"});card.focus();}
   showSt("Daten uebernommen - bitte pruefen und 'Buchung anlegen' druecken");
@@ -693,6 +704,7 @@ function renderInbox(){
   if(ibOffene().some(function(x){return x.b.gmailId;})||INBOX.some(function(x){return x.id;}))h+='<button class="btn" style="background:#fff;color:#c0392b;border:1px solid #c0392b" onclick="ibNeuEinlesenAlle()">Alle neu einlesen</button>';
   if(dupl.length)h+='<button class="btn" style="background:#fff;color:#c0392b;border:1px solid #c0392b" onclick="ibDoppelteEntfernen()">Doppelte entfernen ('+dupl.length+')</button>';
   h+='<button class="btn" style="background:#fff;color:#c0392b;border:1px solid #c0392b" onclick="loadGmailAnfragen(true)" title="Holt alle Anfragen der letzten 60 Tage erneut - auch solche, die auf einem anderen Geraet abgerufen wurden. Doppelte werden nicht angelegt.">Verpasste nachladen</button>';
+  h+='<button class="btn" style="background:#6f42c1;color:#fff" onclick="openFotoImport()">&#128247; Foto &rarr; Buchung</button>';
   h+='<button class="btn" style="background:#c0392b;color:#fff" onclick="loadGmailAnfragen()">Mails abrufen</button></span></h2>';
   h+=ibVersionHtml();
   h+='<div class="note" id="ibSt" style="color:#7a2a20">'+(GAS_ANFRAGEN_URL?'':'Apps-Script-URL fehlt - unten im Bereich "Gmail-Anfragen" eintragen.')+'</div>';
