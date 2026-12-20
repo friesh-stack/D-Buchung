@@ -409,7 +409,7 @@ function fotoBuchungAnlegen(){
   var gast=document.getElementById("bg_"+uid).value.trim(),von=document.getElementById("ba_"+uid).value;
   addB(uid);
   var b=DATA[uid].bookings.filter(function(x){return x.gast===gast&&x.von===von;}).pop();
-  if(b){showSt("Buchung angelegt: "+b.gast);setTimeout(function(){showDetail(uid,b._id);},300);}
+  if(b){showSt("Buchung angelegt: "+b.gast);if(BUCHUNG_LINK_REST.length)naechsteLinkBuchung();else setTimeout(function(){showDetail(uid,b._id);},300);}
 }
 function fotoUebernehmen(still){
   var uid=document.getElementById("fr_unit").value;
@@ -3331,6 +3331,22 @@ renderAll();
 setTimeout(function(){ibPruefeVersion();},800);
 setTimeout(function(){belegVeroeffentlichen(true);},1500);
 setTimeout(function(){autoRechnungen();autoErinnerungen();},2500);
+/* Buchungs-Link: index.html#buchung=<Base64-JSON> oeffnet "Erkannte Daten pruefen" vorausgefuellt (ohne Apps Script/KI) */
+function buchungAusLink(){
+  var m=String(location.hash||"").match(/^#buchung=(.+)$/);if(!m)return;
+  try{
+    var js=decodeURIComponent(escape(atob(decodeURIComponent(m[1]).replace(/-/g,"+").replace(/_/g,"/"))));
+    var d=JSON.parse(js);
+    var liste=Array.isArray(d)?d:[d];
+    try{history.replaceState(null,"",location.pathname+location.search);}catch(e){location.hash="";}
+    BUCHUNG_LINK_REST=liste.slice(1);
+    FOTO_DATA=liste[0];FOTO_DATA._unit=FOTO_DATA._unit||UNITS[0].id;showFotoReview();
+  }catch(e){alert("Buchungs-Link konnte nicht gelesen werden.");}
+}
+var BUCHUNG_LINK_REST=[];
+function naechsteLinkBuchung(){if(BUCHUNG_LINK_REST.length){FOTO_DATA=BUCHUNG_LINK_REST.shift();FOTO_DATA._unit=FOTO_DATA._unit||UNITS[0].id;setTimeout(showFotoReview,600);}}
+setTimeout(buchungAusLink,600);
+window.addEventListener("hashchange",buchungAusLink);
 if(didLoad)showSt("Daten geladen");
 else if(preloaded)showSt("Buchungen aus Excel importiert");
 
